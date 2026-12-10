@@ -1,6 +1,6 @@
 {
   "name": "squid-codex",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Codex adapter for Squid's opinionated engineering and research agent-team workflows.",
   "author": {
     "name": "troyzhu",
