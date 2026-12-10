@@ -13,18 +13,17 @@ Take a task (or a list of tasks / an approved Tasks Plan) and drive each one thr
 
 `$ARGUMENTS` is one of: a single task ref (`NNN-slug` / `#N`), a free-form task description, the feature's pending task files (`tasks/<NNN>-*.md`, `status: pending`), or several refs. If empty, ask the human what to implement.
 
-You are the **orchestrator** — a MANAGER, not an implementer. You launch agents, enforce the Tester gate, and commit on green. You do NOT write code, run tests, or review the diff yourself.
+You are the **orchestrator**. Each task's implementation goes to a fresh SWE agent and its verification to a fresh Tester, for two reasons: a feature's worth of implementation would fill your context long before the last task, and a Tester's verdict is worth having only because the Tester didn't write the code it judges. Your part is to keep the run moving — resolve the task list, launch those agents, check each verdict, and commit each task that passes. Work that needs no context of its own you do directly: reading a diff or a log to spot-check a verdict, flipping a task's `status:`, making the commit. An agent spawned for a one-line action first re-reads the task and the repo, which costs more than the action.
 
 Read `AGENTS.md` first to confirm the active **tracker mode** (`file` or `gh`) and the project's stack + test commands.
 
-**Where this runs:** in whatever working tree it's invoked in. When `/implement-night` invokes it, it runs in the feature worktree `/plan` created (the orchestrator passes `Working directory: {path}` to every agent). Standalone, it runs on your current branch. **It does NOT create branches or worktrees** — that's `/plan`'s job.
+**Where this runs:** in whatever working tree it's invoked in. When `/implement-night` invokes it, it runs in the feature worktree `/plan` created: pass `Working directory: {path}` to every agent, and run your own git commands there too (`git -C {path} …`), because your shell may still be in the main checkout, where a commit would land on `main`. Standalone, it runs on your current branch. It doesn't create branches or worktrees — that's `/plan`'s job.
 
-**Critical rules:**
+**Rules:**
 
-- **Never rubber-stamp the Tester.** Spot-check that each AC marked PASS has real evidence (test name, file:line, command output) and that the e2e adversarial section actually attempted break paths. Re-launch with concrete feedback if not.
-- **One agent per task.** Never bundle multiple tasks into one agent call.
-- **The orchestrator never writes code, never reviews the diff** beyond inspection (`git diff`, `git log`).
-- **Commit each task on PASS — do NOT push.** Pushing, PR creation, acceptance, and review are `/review`'s job.
+- **Check the Tester's evidence before accepting a PASS.** Each acceptance criterion marked PASS should cite real evidence (test name, file:line, command output), and the e2e section should show break paths actually attempted. Re-launch with concrete feedback if not.
+- **One SWE per task.** Bundling tasks into one agent call blurs which change belongs to which commit and lets one task's context crowd the next.
+- **Commit each task on PASS; don't push.** Pushing opens the PR to review, which is `/review`'s job once every task is committed.
 
 ---
 
@@ -52,10 +51,10 @@ Agent(
   subagent_type="squid:software-engineer",
   prompt="""Implement task {ID}. Read AGENTS.md first. Follow your role definition.
   {Working directory: {path}  — include this line only when orchestrated by /implement-night.}
-  Stay on the current branch — do NOT create a per-task branch (no `feat/{ID}-…`). Each task is one commit on this shared feature branch.
+  Stay on the current branch: each task becomes one commit on this shared feature branch, so don't create a per-task branch (no `feat/{ID}-…`).
   In file mode, set this task's `tasks/<NNN>-<slug>.md` frontmatter `status: in-progress` before you start.
   Write code AND tests. Run the project's format-fix + lint-fix + pre-commit + unit-tests until clean.
-  DO NOT commit yet — the Tester goes first. Append a SWE log entry (or include it in your final message for ephemeral tasks)."""
+  Don't commit — the Tester verifies the uncommitted work first, and the orchestrator commits on PASS. Append a SWE log entry (or include it in your final message for ephemeral tasks)."""
 )
 ```
 
@@ -76,41 +75,40 @@ Agent(
 
 Spot-check the report before accepting it.
 
-- **FAIL** (or a rubber-stamped PASS) → relay concrete feedback to the SWE and re-run 2b on the same task:
+- **FAIL** (or a PASS whose evidence doesn't hold up) → send the SWE concrete feedback and re-run 2b on the same task. If your harness can continue the SWE agent that built the task (for example with `SendMessage`), send the feedback there, since that agent already holds the task's context; otherwise launch a fresh one:
   ```
   Agent(
     subagent_type="squid:software-engineer",
-    prompt="QA failed on task {ID}. {Working directory: {path}.} Concrete feedback: {failed ACs + break-path failures + fixes}. Apply the fixes, re-run the local QA loop, append a log entry. DO NOT commit."
+    prompt="QA failed on task {ID} — fix attempt {n} of 5. {Working directory: {path}.} Concrete feedback: {failed ACs + break-path failures + fixes}. The full QA report is the latest [Tester] entry in the task's ## Log. Apply the fixes, re-run the local QA loop, append a log entry. Don't commit."
   )
   ```
+- **BLOCKED — architectural fork** (from the SWE) → launch the Product Architect on it (its "Architectural-fork escalation" entry point). It records the decision in an ADR and adds a note to the blocked task saying what to build now. Then resume that same task: continue its SWE, or launch a fresh one, to finish against the decision, and verify it as usual. Its partial work stays in the tree because it belongs to this task, so the task, its ADR, and that work land in one commit.
+- **BLOCKED — environment** (from either agent) → see "Environment blockers" below.
 - **PASS (verified)** → go to 2d.
 
-**Retry cap — Tester FAIL max 5 per task.** On the 5th FAIL without a PASS: mark the task blocked, surface `USER ACTION REQUIRED` with the failing AC + last Tester report, and STOP — do not continue to later tasks (the foundation is broken). The counter resets when the task changes.
+**Retry cap: 5 Tester FAILs per task.** On the fifth FAIL, mark the task blocked, surface `USER ACTION REQUIRED` with the failing AC and the last Tester report, and stop the run: later tasks build on this one, so continuing would stack work on a broken base. The counter resets for each new task. Telling the SWE which attempt it's on (above) lets it plan: by the fourth attempt, an AC that keeps failing may be wrong rather than unimplemented, and the SWE should say so.
+
+**Environment blockers.** An unattended run has nobody to ask why `make integration-tests` can't reach its database, so agents report a broken environment instead of failing the task: a line starting `BLOCKED — environment:` that names what is broken (a missing credential, a service that won't start, a `make` target the project doesn't define, a tool that fails without an error message). Retrying can't fix that, so it doesn't count against the FAIL cap: mark the task blocked, record the agent's line in the task's `## Log`, surface `USER ACTION REQUIRED` with it, and stop. *Good:* `BLOCKED — environment: make integration-tests needs Postgres on localhost:5432; nothing is listening.` *Bad:* a FAIL that blames the code for a database that never started, which sends the SWE to "fix" working code and burns a retry on the same wall.
 
 ### 2d. Commit the task (on PASS only)
 
-```
-Agent(
-  subagent_type="squid:software-engineer",
-  prompt="""Tester PASSED task {ID}. {Working directory: {path}.} Commit JUST this task per your role definition —
-  `commit-commands` plugin required, specific files only (never `git add -A`). Conventional Commits subject
-  (`feat:` / `fix:` / `refactor:` / …). Message ends with `Closes #N` (gh mode) or `Closes-task: NNN-slug` (file mode).
-  DO NOT push."""
-)
-```
+Commit it yourself: the work is already verified, and a commit needs only the changed files and the task ID, not a fresh agent's context.
 
-In file mode, the SWE also sets the task's frontmatter `status: done` and `git mv`s the file from `tasks/` into `tasks/done/` as part of that commit.
+- Stage the task's files by name (`git status` in the task's working tree lists them). Never use `git add -A` or `git add .`, which sweep in scratch files.
+- Message: a Conventional Commits subject (`feat:` / `fix:` / `refactor:` / …, short and imperative), a blank line, then `Closes #N` (gh mode) or `Closes-task: NNN-slug` (file mode). The task reference is how On-Call later traces a CI failure to its task. When the `commit-commands` plugin is enabled, use its commit skill to write the message.
+- File mode: the same commit sets the task's frontmatter `status: done` and moves its file from `tasks/` into `tasks/done/`. Use `git mv` for a tracked file. A task file written during the run and never committed, such as a rollup from `/review`, is untracked and `git mv` refuses it: `mv` it and `git add` the new path.
+- Don't push.
 
 ### 2e. `Finished tasks?`
 
 - **More tasks remain** → next task (back to 2a). The Tester FAIL counter resets.
-- **All tasks done** → STOP. Output: code + tests, one commit per task on the current branch.
+- **All tasks done** → stop. Output: code + tests, one commit per task on the current branch.
 
 ---
 
 ## Output
 
-Code + tests, **committed per task** (no push). Report a short summary: tasks done, the commit subject + ref for each, and any task that hit the retry cap. When invoked by `/implement-night`, hand this summary back so it can proceed to `/review`.
+Code + tests, **committed per task** (no push). Report a short summary: tasks done, the commit subject + ref for each, any task that hit the retry cap, and any environment blocker an agent reported (quote its line). When invoked by `/implement-night`, hand this summary back so it can proceed to `/review`.
 
 ---
 
@@ -118,4 +116,4 @@ Code + tests, **committed per task** (no push). Report a short summary: tasks do
 
 - **Autonomous, not supervised.** This commits each task itself after the Tester passes — it does not stop for a human to commit. The human gates live in `/plan` (plan approval) and at the end of `/implement-night` (merge).
 - **No push, no PR, no acceptance here.** `/review` pushes, creates/updates the PR, and runs PA acceptance + PR-Reviewer. `/review-ci` watches CI. Keep this skill to implement → verify → commit.
-- **Rollup / fix tasks** handed in by `/review` (or by a human) are just more tasks — feed them in and the same loop applies.
+- **Rollup / fix tasks** handed in by `/review` or `/review-ci` (or by a human) are just more tasks — feed them in and the same loop applies.

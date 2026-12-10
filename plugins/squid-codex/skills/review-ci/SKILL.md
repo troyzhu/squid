@@ -1,6 +1,6 @@
 ---
 name: review-ci
-description: "Codex adapter for Squid review-ci. Watch feature PR CI and drive it to green through delegated fixes."
+description: "Codex adapter for Squid review-ci. Watch feature PR CI and drive it to green."
 ---
 
 <!-- GENERATED — do not edit; run scripts/gen_codex.py -->

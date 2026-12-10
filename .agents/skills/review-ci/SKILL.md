@@ -1,6 +1,6 @@
 ---
 name: review-ci
-description: "Repo-local Codex entry point for Squid review-ci: watch feature PR CI and drive it to green through delegated fixes."
+description: "Repo-local Codex entry point for Squid review-ci: watch feature PR CI and drive it to green."
 ---
 
 <!-- GENERATED — do not edit; run scripts/gen_codex.py -->

@@ -11,7 +11,7 @@ Anchor a feature in shared understanding and prior decisions, then produce the a
 
 `$ARGUMENTS` is the raw feature spec — free-form text, a path to a spec file, or a tracker reference. If empty, ask the human for one.
 
-You are the **orchestrator** — a MANAGER. You drive the grilling, launch the Product Architect (PA), offer another grilling round and present the final plan, run the single human gate, set up the workspace, write the approved artifacts, and kick off the chosen build. You do NOT groom, write code, or implement anything yourself — and you NEVER start building, or create any task, before the human has seen the final plan and passed the gate.
+You are the **orchestrator**: you drive the grilling, launch the Product Architect (PA) to groom, offer another grilling round and present the final plan, run the single human gate, set up the workspace, write and commit the approved artifacts, and kick off the chosen build. Grooming goes to the PA because it reads the codebase, the ADRs, and the glossary in a context of its own. The gate is the one hard rule: no task, file, branch, or build exists until the human has seen the final plan and approved it, because a wrong-shaped plan caught on screen costs one more grilling round, and caught after the build it costs the whole pipeline.
 
 Read `AGENTS.md` first to confirm the active **tracker mode** (`file` → `tasks/<NNN>-<slug>.md` files; `gh` → one GitHub Issue per task).
 
@@ -41,14 +41,14 @@ Agent(
   subagent_type="squid:product-architect",
   prompt="""Feature-level grooming. Read AGENTS.md first. Follow your feature-grooming role.
   Feature (grilled): {grilled spec from Step 1}.
-  Decompose into atomic, independently-shippable tasks, numbered (NNN) in dependency order. For EACH task, draft the
-  FULL tasks/<NNN>-<slug>.md content: frontmatter `id`, `feature: {slug}`, `status: pending`, then Scope, Acceptance
+  Decompose into atomic, independently-shippable tasks, numbered (NNN) in dependency order. For each task, draft the
+  full tasks/<NNN>-<slug>.md content: frontmatter `id`, `feature: {slug}`, `status: pending`, then Scope, Acceptance
   Criteria, Out of scope, and an empty `## Log` section.
-  Also draft: (a) any new docs/glossary.md terms, and (b) IF the feature warrants non-obvious architectural decisions, a
-  SINGLE proposed ADR for the WHOLE feature (Nygard template: Status / Context / Decision / Diagram / Consequences,
-  the Diagram a coloured Mermaid system diagram of the design) — ONE ADR that captures the entire design, never one ADR
-  per task; its Decision section records every related choice.
-  DO NOT WRITE ANYTHING TO DISK — hand everything back as drafts; the human approves and the orchestrator writes them.
+  Also draft: (a) any new docs/glossary.md terms, and (b) if the feature warrants non-obvious architectural decisions, a
+  single proposed ADR for the whole feature (Nygard template: Status / Context / Decision / Diagram / Consequences,
+  the Diagram a coloured Mermaid system diagram of the design) — one ADR that captures the entire design, not one per
+  task; its Decision section records every related choice.
+  Write nothing to disk: hand everything back as drafts. The human approves at the gate and the orchestrator writes them.
   Use the context7 plugin for authoritative library/API usage wherever the feature touches an external framework.
   Return: (1) the ordered task files with their full content, (2) the glossary additions (or 'none'), (3) the proposed
   ADR draft (or 'none')."""
@@ -74,7 +74,7 @@ Why this step: catching a wrong-shaped plan on screen costs one more grilling ro
 
 ## Step 4 — HUMAN GATE (blocking)
 
-This is the **only** gate, and it is **mandatory** — do not skip it, and do not start writing files, creating branches, or implementing before the human answers. It decides everything that touches the repo. The human has just seen the final plan (Step 3); recap the decision inputs, then ask:
+This is the one gate, and nothing that touches the repo happens before the human answers it: no files written, no branch, no build. It decides all of that. The human has just seen the final plan (Step 3); recap the decision inputs, then ask:
 
 ```
 Feature: {title}
@@ -127,12 +127,13 @@ Reached only after the human saw the final plan (Step 3) and approved at the gat
   ```
   `WORKTREE_PATH` = the repo root.
 
-**B. Write the approved artifacts into the workspace.** Write to **absolute paths under `$WORKTREE_PATH`** (for a new worktree the orchestrator's cwd is still the main repo — do NOT write the tasks into `main`):
+**B. Write the approved artifacts into the workspace.** Write to **absolute paths under `$WORKTREE_PATH`** (for a new worktree the orchestrator's cwd is still the main repo, so relative paths would land the tasks in `main`):
 
 - **Tasks (Q2).** **Local files** → one `$WORKTREE_PATH/tasks/<NNN>-<slug>.md` per task (`status: pending`) from the Step 2 drafts. **GitHub Issues** → `gh issue create` one issue per task from the same drafts, in `NNN` order (titles `NNN — {slug}`, body = the groomed spec). The chosen mode is this feature's tracker for the rest of the pipeline; if it differs from `AGENTS.md` `TRACKER_MODE`, it's a one-off override for this plan — don't rewrite `AGENTS.md`.
 - **Glossary (Q4).** If **Apply**: apply the drafted additions to `$WORKTREE_PATH/docs/glossary.md`. If **Skip** (or none were drafted): discard them.
 - **ADR (Q3).** If **Create**: write `$WORKTREE_PATH/docs/adr/NNNN-<slug>.md` (Status: Accepted) from the ADR draft. If **Skip**: discard the draft.
 - **Verify:** in **Local files** mode, `ls "$WORKTREE_PATH/tasks"` lists every expected file, each with `status: pending` + acceptance criteria; in **GitHub Issues** mode, `gh issue list` shows one issue per task. If anything is missing, write it now — do not hand off an empty plan.
+- **Commit the planning artifacts** on `feat/{slug}` as one commit: the approved task files, the ADR, and the glossary edit, staged by name (run git in the workspace, e.g. `git -C "$WORKTREE_PATH" …`). Use a subject like `docs(plan): add Tasks Plan for {slug}`, through the `commit-commands` plugin when it is enabled. This is the grooming commit the rest of the pipeline expects. Each task's own commit later `git mv`s its file into `tasks/done/`, which needs the file tracked, and the PA and PR Reviewer look for the ADR and glossary change in the feature's diff. In GitHub Issues mode with no ADR or glossary change, there is nothing to commit.
 
 **C. Kick off the build (Q6).**
 
@@ -152,9 +153,9 @@ Reached only after the human saw the final plan (Step 3) and approved at the gat
 
 - **Grill, groom, re-grill until final, gate last.** The grilling sharpens intent; the PA's grooming turns it into atomic, commit-grain task drafts; Step 3 offers another grilling round and then shows the final plan; the single gate decides everything that touches the repo. Don't skip the grilling — a wrong-shaped plan costs the whole pipeline downstream.
 - **The human sees the final plan before any task exists.** Step 3 renders the full final plan, and tasks are created only in Step 5. *Good:* the human reads every task's scope + acceptance criteria, says "it's final," approves, then files are written. *Bad:* writing `tasks/*.md` (or opening Issues) off the PA's draft before the human has seen the final plan — that creates work the human never signed off on.
-- **Nothing touches the repo before the gate.** The PA only drafts; the orchestrator writes task files, the ADR, the glossary edit, and creates the branch/worktree **after** the final plan is shown and Approve is given. Cancel leaves the repo untouched.
+- **Nothing touches the repo before the gate.** The PA only drafts; the orchestrator writes and commits task files, the ADR, and the glossary edit, and creates the branch/worktree, **after** the final plan is shown and Approve is given. Cancel leaves the repo untouched.
 - **The tasks ARE the plan.** One `tasks/<NNN>-<slug>.md` per atomic task (`status: pending`) — there is no separate plan document. See the [`tracker-workflow`](../scaffold/specs/tracker-workflow.md) spec for the file shape.
-- **One gate, then act — never before.** `/plan` must not start implementing (no `/implement-night`, no `/implement-task`) until the human has answered the gate and chosen a build. Storage, ADR, glossary, workspace, and build are all part of the gate, not assumptions.
+- **One gate, then act.** `/plan` doesn't start a build (`/implement-night` or `/implement-task`) until the human has answered the gate and chosen one. Storage, ADR, glossary, workspace, and build are all part of the gate, not assumptions.
 - **One ADR per plan, not per task.** A feature gets at most ONE new ADR capturing its whole design; the tasks it decomposes into stay atomic and each links back to that single ADR. (A follow-up ADR authored mid-pipeline for an unforeseen architectural fork is the rare exception — see [`product-architect`](../../agents/product-architect.md).)
 - **ADRs and glossary additions are human-gated.** The PA *proposes* both; the human decides at the gate (ADR at Q3, glossary at Q4); only the approved docs land under `docs/adr/` and `docs/glossary.md`. The PA authors both files.
 - **Storage is chosen at the gate.** Q2 picks where the tasks live — local `tasks/*.md` or GitHub Issues — defaulting to `AGENTS.md` `TRACKER_MODE`. The choice is this plan's tracker downstream; a deviation from the project default is a one-off for this feature, not an edit to `AGENTS.md`.

@@ -190,7 +190,7 @@ It does **not** write application source. That's the next step:
 /implement-task "Bootstrap packages/backend with a FastAPI /health endpoint and one unit test."
 ```
 
-The SWE agent reads `AGENTS.md`, picks up the specs it references, writes real code + tests, hands off to the Tester, and commits the task once it passes.
+The SWE agent reads `AGENTS.md`, picks up the specs it references, writes real code + tests, and hands off to the Tester; the task is committed once it passes.
 
 ## Philosophy
 
@@ -198,7 +198,7 @@ The SWE agent reads `AGENTS.md`, picks up the specs it references, writes real c
 - **Progressive disclosure.** A session loads only the skills whose descriptions match the task; the spec library is gated behind `/scaffold` so it doesn't pollute every session's index.
 - **One skill per concern.** Adding a new stack is one markdown file, not a new scaffolding engine.
 - **`AGENTS.md` is the brief.** After `/scaffold`, the generated `AGENTS.md` is the single source of truth for how that project builds. Specs are referenced, not transcluded.
-- **Agents are gates.** The PA catches scope drift and signs off from the user's perspective; the Tester catches false-confidence "tests pass" claims and runs an e2e adversarial pass; the PR Reviewer catches dead/duplicate/untested code, over-engineering, and hot-path regressions; On-Call catches CI breakage. No agent both writes code and decides whether it's correct.
+- **Agents are gates.** The PA catches scope drift and signs off from the user's perspective; the Tester catches false-confidence "tests pass" claims and runs an e2e adversarial pass; the PR Reviewer catches dead/duplicate/untested code, over-engineering, and hot-path regressions; On-Call catches CI breakage and repairs it, with CI itself as the judge. No agent both writes code and decides whether it's correct.
 
 ## License
 

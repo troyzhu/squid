@@ -257,7 +257,7 @@ Every role owns their deliverable. Quality is distributed across the team.
 | research-reviewer | Their one dimension | If a Blocker-grade defect in their dimension lands and they didn't flag it, that's a reviewer failure. |
 | Orchestrator | The team | Verifying each agent's report before forwarding it. If an agent cuts corners and the orchestrator accepts it, that's an orchestrator failure. |
 
-**The orchestrator is a MANAGER, not a researcher.** It NEVER writes synthesis or directions itself. It launches agents, enforces the two gates, and verifies reports — spot-checking that load-bearing claims carry credible citations before forwarding.
+**The orchestrator verifies; it doesn't research.** Synthesis and directions each have one author (the synthesizer, the strategist), so the reviewers judge work the orchestrator didn't shape and the evidence chain stays traceable to its writer. The orchestrator launches agents, enforces the two gates, and verifies reports, spot-checking that load-bearing claims carry credible citations before forwarding.
 
 ## No False Confidence (research variant)
 

@@ -115,10 +115,10 @@ This project uses the **squid** agent team (`/plugin marketplace add troyzhu/squ
 | Role | Responsibility |
 |---|---|
 | Product Architect (PA) | Grooms a feature into a Tasks Plan; authors ADRs + glossary; user-POV acceptance. |
-| Software Engineer | Implements code + tests; commits each task after the Tester passes. |
+| Software Engineer | Implements code + tests, uncommitted; the orchestrator commits each task once the Tester passes. |
 | Tester | Full suite + **e2e adversarial QA**. |
 | PR Reviewer | Diff review — correctness, simplicity, tests, standards, docs. |
-| On-Call | Watches CI; diagnoses failures and hands fix tasks to the SWE. |
+| On-Call | Watches CI; diagnoses and fixes failures (task-sized fixes go back through the pipeline). |
 
 ```
 /plan  →  approved Tasks Plan (+ optional ADR) + branch/worktree

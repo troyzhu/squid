@@ -29,7 +29,7 @@ Read [`AGENTS.md`](../../AGENTS.md) to confirm the active **tracker mode** (`TRA
 
 ## When NOT to use
 
-- A feature request — use the `/implement-night` PM grooming flow directly.
+- A feature request — use `/plan` (the Product Architect grooms it into a Tasks Plan).
 - A refactor with no observable user impact — use [`/refactor`](../refactor/SKILL.md).
 - A trivial typo or one-line bug you can fix right now in chat — just fix it.
 - An incident still in progress — stabilise first, triage after.
@@ -184,7 +184,7 @@ Surface a single decision block to the user:
 {Pick ONE based on severity + scope:}
 
 - **Severity S1 / S2, narrow scope (≤2 files), reproducer is deterministic** → `/implement-task {ref}` — supervise the fix in real time. Fastest path; you watch the diff.
-- **Severity S3 / S4, OR scope spans multiple files / tasks, OR a regression test will need its own design conversation** → `/implement-night {ref}` — full pipeline. PM will decompose into tasks; you only gate the plan and the merge.
+- **Severity S3 / S4, OR scope spans multiple files / tasks, OR a regression test will need its own design conversation** → `/plan {ref}` then `/implement-night` — full pipeline. The PA decomposes it into tasks and `/plan` creates the branch; you gate the plan and the merge.
 - **Severity S1 production-down** → fix live yourself; this groomed task becomes the postmortem record, not the entry point.
 
 ### Open questions for the human

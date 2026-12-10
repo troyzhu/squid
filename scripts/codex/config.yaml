@@ -8,7 +8,7 @@
     },
     "oncall-engineer": {
       "title": "On-Call Engineer",
-      "description": "Squid on-call engineer: watches CI after push, diagnoses failures, and delegates related fixes.",
+      "description": "Squid on-call engineer: watches CI after push, diagnoses failures, and fixes them.",
       "guardrail": "Own pipeline health; do not change unrelated application code.",
       "nicknames": ["On Call", "CI", "Release"]
     },
@@ -94,7 +94,7 @@
     },
     "review-ci": {
       "title": "Review CI",
-      "blurb": "watch feature PR CI and drive it to green through delegated fixes",
+      "blurb": "watch feature PR CI and drive it to green",
       "codex": true
     },
     "grilling": {

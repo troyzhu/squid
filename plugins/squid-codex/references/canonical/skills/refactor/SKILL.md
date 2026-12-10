@@ -33,7 +33,7 @@ Read [`AGENTS.md`](../../AGENTS.md) to confirm the tracker mode (`TRACKER_MODE`)
 
 ## When NOT to use
 
-- A feature with new user-visible behaviour — use `/implement-night`'s built-in PM grooming instead.
+- A feature with new user-visible behaviour — use `/plan` (the Product Architect grooms it into a Tasks Plan) instead.
 - A bug fix — use [`/triage-issue`](../triage-issue/SKILL.md), then `/implement-task` or `/implement-night`.
 - A one-file rename you can finish in five minutes — just do it; don't ceremony.
 - Refactors where the test suite is too thin to anchor "green at every step." First task in that case is **expand test coverage**, then come back here. The skill will surface this gap in Step 2.
@@ -172,7 +172,7 @@ Single markdown block:
 
 ### Recommended next step
 
-`/implement-night {plan-ref}` — the inner loop runs each task, the Tester gate enforces "tests green at every step", and the PM acceptance review verifies the structural DoD. The two human gates (plan approval and merge) still apply.
+Create the branch `feat/refactor-{slug}` and commit the plan's task files on it, then run `/implement-night refactor-{slug}`. `/implement-night` builds on `feat/{slug}` and stops if it can't find one, and each task's commit `git mv`s its own file, which needs the file tracked. The inner loop runs each task, the Tester gate enforces "tests green at every step", and the PA acceptance review verifies the structural DoD. Approving this plan was the first human gate; the merge is the second.
 
 If the refactor is small enough (≤ 2 tasks) and you'd rather supervise:
 
@@ -190,6 +190,6 @@ If the refactor is small enough (≤ 2 tasks) and you'd rather supervise:
 - **Refactor ≠ rewrite.** A rewrite is a different conversation (it's a feature with the user-visible behaviour being "the new system, but the same"). Don't smuggle a rewrite in here.
 - **No new behaviour, ever.** The refactor's whole value proposition is "tests still pass, semantics unchanged." Adding behaviour mid-refactor destroys the anchor and makes rollback uncertain.
 - **Bugs spotted mid-flight get triaged separately.** This is the same hard rule as in the SWE agent's role definition — refactor PRs that "also fix a bug" hide the bug fix in noise and undermine review.
-- **The plan is the contract.** The Tester verifies against it; the PM acceptance review verifies the DoD; the PR reviewer reads it to know what's in scope. Sloppy plans propagate.
+- **The plan is the contract.** The Tester verifies against it; the PA acceptance review verifies the DoD; the PR reviewer reads it to know what's in scope. Sloppy plans propagate.
 - **Coverage gaps get fixed first.** Refactor on weak tests = silent regressions. Step 2's coverage gate is load-bearing — don't skip it because the user is impatient.
 - **3–8 tasks.** Outside that band, redesign — either you're under-decomposing (then per-task PRs become un-reviewable) or you're over-decomposing (then ceremony eats the value).

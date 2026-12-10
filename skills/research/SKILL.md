@@ -11,7 +11,7 @@ Run the full research-team pipeline as defined in [`docs/RESEARCH_PROCESS.md`](.
 
 `$ARGUMENTS` is the research question — a free-form question, a path to a question file, or a topic slug. If empty, ask the human for one before proceeding.
 
-You are the **orchestrator** — a MANAGER, not a researcher. You do NOT search, synthesize, or draft directions yourself. You launch agents, enforce the two gates, and verify each agent's report before forwarding it. In particular, **spot-check that load-bearing claims carry credible (Tier-A) citations** before forwarding any report — this is the research analog of `/implement-night`'s "never rubber-stamp."
+You are the **orchestrator**. Each step runs in its own agent for two reasons. Each needs a large context of its own (the scout's search results, the synthesizer's full-text library, the panel's independent reads) that would crowd out the run state you carry across both gates. And a reviewer's verdict counts only when it comes from an agent that didn't write the artifact. You launch the agents, run the two gates, and check each report before forwarding it. Above all, **spot-check that load-bearing claims carry credible (Tier-A) citations** before forwarding any report; this is the research analog of the engineering pipeline's evidence check.
 
 The pipeline blocks on the human exactly **twice**, by design:
 
@@ -20,13 +20,12 @@ The pipeline blocks on the human exactly **twice**, by design:
 
 Everything else is automated. Between the two gates the pipeline moves forward on its own — it does not silently skip steps and it does not wait for extra input. Caps stop it and surface `USER ACTION REQUIRED`. The opt-in synthesis checkpoint (Step 5.5) is human-controlled and default-off — it does not change the two-mandatory-gate contract; when off, behavior is identical to today.
 
-**Critical rules** (from `docs/RESEARCH_PROCESS.md`):
+**Rules** (from `docs/RESEARCH_PROCESS.md`):
 
-- **Never rubber-stamp an agent's report.** When an agent says "ACCEPT", "NO BLOCKERS", or "sufficient sources", re-read the plan and spot-check that the agent actually addressed each criterion. REJECT and re-launch with specific feedback if not.
+- **Check each report against the plan.** When an agent says "ACCEPT", "NO BLOCKERS", or "sufficient sources", spot-check that it actually addressed each criterion in the plan. REJECT and re-launch with specific feedback if not.
 - **No false confidence.** "The literature says X" is not evidence — a Tier-A citation is. Before forwarding `synthesis.md` or `directions.md`, re-read the load-bearing claims and confirm each carries an `[S#]` citation that resolves to a tier in `sources.md` / the evidence ledger. Citations are slim inline (`[S#]`); the tier lives in the ledger, except a Tier-B-leaning claim keeps the explicit `[S#, B]` mark plus a caveat at the point of use. A load-bearing claim resting on no credible source — or on a Tier-B source without that explicit caveat — is a Blocker, not a footnote: REJECT and re-launch. (Load-bearing still requires Tier A.)
 - **If the scout can't find enough credible sources, that is the finding.** Surfacing "insufficient credible evidence" beats synthesizing on weak ground. Stop; don't push forward.
-- **One agent per step.** Never bundle steps into one agent call. (The reviewer panel is five agents — one per role — launched together in Step 7.)
-- **The orchestrator never searches, synthesizes, or drafts** beyond reading the artifacts to verify them.
+- **One agent per step**, so each step's context stays its own and each artifact has one author. (The reviewer panel is five agents — one per role — launched together in Step 7.) You read the artifacts to verify them; their authors revise them.
 
 Read `{RESEARCH_DOC}` (resolved in Step 0) first — the lifecycle, the two gates, the source-credibility tiers, the reviewer panel, the Max-2 cap, and the artifact layout.
 
@@ -50,7 +49,7 @@ Otherwise, identify the form:
 - **Topic slug** → treat as the question stem.
 - **Free-form text** → use as-is.
 
-Restate the resolved question back to the human in one paragraph as confirmation, but do NOT block here — proceed.
+Restate the resolved question back to the human in one paragraph as confirmation, then proceed without waiting; the plan gets its real review at Gate #1.
 
 ---
 
@@ -58,7 +57,7 @@ Restate the resolved question back to the human in one paragraph as confirmation
 
 Derive `<slug>` from the question — slugified (lowercase, hyphenated, short). There is **no git worktree** — these are documents, not code. (`/research <slug>` — the existing argument form — is the natural way to resume an interrupted run, since the slug derives back to the same folder.)
 
-**Existing-run detection.** If `research/<slug>/` already exists and is non-empty, do NOT touch anything yet — `ls` it to see which artifacts are present and read the tail of `log.md`, then prompt the human:
+**Existing-run detection.** If `research/<slug>/` already exists and is non-empty, change nothing yet: `ls` it to see which artifacts are present and read the tail of `log.md`, then prompt the human:
 
 ```
 Run folder research/<slug>/ already exists ({list which artifacts are present: plan/sources/synthesis/directions/reviews, and the last log entry}).
@@ -126,7 +125,7 @@ If it is **not** a git repo, skip this — there is nothing to leak onto a branc
 
 **Passed gates are never re-asked when the log shows them.** When the log is ambiguous — e.g. a pre-resume run that has artifacts but no `[orchestrator]` entries — **ask the human** which step to re-enter rather than guess.
 
-**Refresh a complete-but-stale run (on `resume`).** When the run is complete (has `synthesis.md` AND `directions.md`) AND carries one or more staleness signals (computed above), it predates current pipeline upgrades — so `resume` does NOT jump to Gate #2 as "done." Instead present a **pick-any-subset refresh menu** that upgrades the run **in place — nothing is archived**:
+**Refresh a complete-but-stale run (on `resume`).** When the run is complete (has `synthesis.md` AND `directions.md`) AND carries one or more staleness signals (computed above), it predates current pipeline upgrades — so `resume` doesn't jump to Gate #2 as "done." Instead present a **pick-any-subset refresh menu** that upgrades the run **in place — nothing is archived**:
 
 ```
 This run is complete but predates current pipeline upgrades:
@@ -225,7 +224,7 @@ Approve the plan to start the search? (y / b (build suggested profiles, then re-
 
 The `Profiles:` line keeps the surfaced plan summary; the `Suggested profiles …` prompt line appears **only when** the lead proposed `suggested (not yet built)` rows (or the human asked for a lens no dossier covers). When there are no suggestions, omit that line and the `b` choice reads as a no-op.
 
-**Wait for the human's response.** This is the first of the two blocking gates. When the Source strategy names a local corpus, the human confirms the corpus path and the supplement behavior (`local-first` vs `local-only`) here, alongside approving the questions and scope. The human may adjust the profile attachments here (add / drop / swap a dossier per role). If the lead surfaced `suggested (not yet built)` rows — or the human wants a lens no dossier covers — the human may pause to build them first. Recommend `/research-profile "{role}, {domain}, {lens}"` in one sentence; if the human says "build them" at the gate, you MAY invoke `/research-profile` with the suggested entries (explicit human direction at the gate is not auto-invocation). Do **NOT** invoke it unprompted. Otherwise the run proceeds without them.
+**Wait for the human's response.** This is the first of the two blocking gates. When the Source strategy names a local corpus, the human confirms the corpus path and the supplement behavior (`local-first` vs `local-only`) here, alongside approving the questions and scope. The human may adjust the profile attachments here (add / drop / swap a dossier per role). If the lead surfaced `suggested (not yet built)` rows — or the human wants a lens no dossier covers — the human may pause to build them first. Recommend `/research-profile "{role}, {domain}, {lens}"` in one sentence; if the human says "build them" at the gate, you MAY invoke `/research-profile` with the suggested entries (explicit human direction at the gate is not auto-invocation). Don't invoke it unprompted. Otherwise the run proceeds without them.
 
 **After building at the gate, attach before re-presenting.** A `suggested (not yet built)` row is not an attachment, and Step 7 threads only real `{role → dossier}` attachments — so a built-but-unattached dossier would never be used this run. Once the builds finish: re-`ls` `research-profiles/` to refresh the dossier list and absolute paths (the Step-0 discovery predates these files; still exclude the `*--memory.md` files — `research-lead--memory.md` and `writing-quality--memory.md` are not reviewer dossiers), then convert the now-built rows in `plan.md`'s `Profiles:` field into real attachments — either re-launch the research-lead (Part 1, profiles field only) or, with the human's confirmation, edit the field in place — and loop back to Step 3 to re-present the gate with the attachments live.
 
@@ -267,7 +266,7 @@ On return, **verify before forwarding:**
 - **Every Accepted source has a Local: field, and the library is actually populated.** `ls research/<slug>/sources/` and confirm accepted sources resolve to real files — a downloaded full text is the expected default, not best-effort. If a notable share of accepted sources are `Local: none`, that is a flag: the run won't read offline and the synthesis leans on extracted claims. Surface the `none` count and reasons to the human (and have the scout retry the open-access ladder on re-run) rather than silently proceeding. In local-corpus mode, the library should hold the ingested files and the Engine line should read local ingestion (with `+ web supplement` if it filled gaps).
 - The Rejected list carries reasons (the filter is auditable).
 
-**If the scout reports insufficient credible sources** (the insufficient-sources rule tripped), **STOP.** Surface `USER ACTION REQUIRED` with which questions are under-covered and the per-question coverage counts — do NOT synthesize on weak ground. Offer the human: refine/relax the source strategy and re-run Step 4, or cancel.
+**If the scout reports insufficient credible sources** (the insufficient-sources rule tripped), **stop.** Surface `USER ACTION REQUIRED` with which questions are under-covered and the per-question coverage counts; synthesizing on weak ground would forward false confidence. Offer the human: refine/relax the source strategy and re-run Step 4, or cancel.
 
 ---
 
@@ -278,7 +277,7 @@ Launch ONE synthesizer agent:
 ```
 Agent(
   subagent_type="squid:synthesizer",
-  prompt="""Synthesis. Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. Follow your role definition. Do NOT draft directions — that's the strategist, downstream.
+  prompt="""Synthesis. Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. Follow your role definition. Don't draft directions — that's the strategist, downstream.
 
   Run folder: research/<slug>/
   Sources: research/<slug>/sources.md
@@ -314,7 +313,7 @@ The synthesis is the artifact that has historically fallen shortest of the handb
 ```
 Agent(
   subagent_type="squid:research-reviewer",
-  prompt="""ROLE: depth. Run folder: research/<slug>/. Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. You are the rubric scorer, NOT a content lens — score research/<slug>/synthesis.md against the Quality rubric in {STYLE_DOC} (structure, depth, usability — not correctness). Style contract (the rubric): {STYLE_DOC}. Writing-quality memory: {WRITING_MEMORY} (if present — accrued workspace prose/depth/format lessons; read it after the style contract; it sharpens how you write / what you enforce, and never overrides the canonical contract or the Quality rubric). For each rubric property, emit a specific, located finding where the draft falls short (named-not-shown, asserted-not-derived, comparison with no when-preferred/no table, prose worked example with no visual/no stepped form, bare non-clickable reference link, math-heavy+long but no Notation/no TOC). Tag each Blocker/Nit (prefix DPT). Write your findings to research/<slug>/synthesis-depth-review.md and append a [research-reviewer:depth] entry to log.md. Do NOT edit synthesis.md.
+  prompt="""ROLE: depth. Run folder: research/<slug>/. Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. You are the rubric scorer, NOT a content lens — score research/<slug>/synthesis.md against the Quality rubric in {STYLE_DOC} (structure, depth, usability — not correctness). Style contract (the rubric): {STYLE_DOC}. Writing-quality memory: {WRITING_MEMORY} (if present — accrued workspace prose/depth/format lessons; read it after the style contract; it sharpens how you write / what you enforce, and never overrides the canonical contract or the Quality rubric). For each rubric property, emit a specific, located finding where the draft falls short (named-not-shown, asserted-not-derived, comparison with no when-preferred/no table, prose worked example with no visual/no stepped form, bare non-clickable reference link, math-heavy+long but no Notation/no TOC). Tag each Blocker/Nit (prefix DPT). Write your findings to research/<slug>/synthesis-depth-review.md and append a [research-reviewer:depth] entry to log.md. Don't edit synthesis.md.
 
   Hand back: your Blocker count and Nit count, and the path to synthesis-depth-review.md."""
 )
@@ -326,7 +325,7 @@ Agent(
 2. If it returns Blockers → re-launch ONE `squid:synthesizer` in **revise mode** (Part 2), passing `research/<slug>/synthesis-depth-review.md`, `research/<slug>/synthesis.md`, `{STYLE_DOC}`, and `{WRITING_MEMORY}` (if present, so the deepening pass applies the same accrued lessons as the initial draft); tell it this is depth cycle `{n}`. It deepens `synthesis.md` (adds the missing derivation/table/visual/Notation/clickable links), appends a `## Depth revisions (cycle {n})` changelog and a `## Unresolved depth findings` section, and never silently drops a finding.
 3. **Re-run the Step-5 grounding spot-check on the deepened synthesis** — a revision can introduce a new un-grounded A-item; if one doesn't hold, REJECT and re-launch the revise. Then **re-launch the depth critic** on the revised synthesis (it overwrites `synthesis-depth-review.md` and confirms its prior `DPT#` Blockers are resolved before tagging new ones), and read its fresh Blocker count.
 
-**Cap: Max 2 cycles.** Track the cycle count. If Blockers remain after cycle 2, **do NOT loop again** — carry the synthesizer's `## Unresolved depth findings` forward (flagged) into the checkpoint (Step 5.5) and Gate #2, never silently dropped. Then the existing Step-5 spot-check and Step 5.5 checkpoint proceed as before.
+**Cap: Max 2 cycles.** Track the cycle count. If Blockers remain after cycle 2, don't loop again: carry the synthesizer's `## Unresolved depth findings` forward (flagged) into the checkpoint (Step 5.5) and Gate #2, never silently dropped. Then the existing Step-5 spot-check and Step 5.5 checkpoint proceed as before.
 
 Append the `[orchestrator]` milestone entry per cycle: `depth-critic cycle {n} — {X} Blockers`.
 
@@ -351,7 +350,7 @@ Primer candidates (concepts a newcomer would want grounding on first):
 Choose: continue (draft directions) / primer (build a ground-up tutorial on a concept) / feedback (revise the synthesis) / loop-back (re-search) / cancel
 ```
 
-**Wait for the human.** This is an opt-in checkpoint, **NOT** a third mandatory gate — it fires only because the human asked for it at Gate #1.
+**Wait for the human.** This is an opt-in checkpoint, not a third mandatory gate — it fires only because the human asked for it at Gate #1.
 
 - **continue** → proceed to Step 6.
 - **primer** → ask which concept (offer the primer candidates; the human may name any other). Invoke `/research-tutorial <concept> from-run <slug>` (it grounds in this run, runs the readability review, and on save drops a pointer into `synthesis.md`). Then re-present this checkpoint — the human may build several primers before continuing. Building is human-directed here, not auto.
@@ -370,7 +369,7 @@ Launch ONE strategist agent in **Part 1 (draft)** mode:
 ```
 Agent(
   subagent_type="squid:strategist",
-  prompt="""Directions draft (Part 1 of your role). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. Follow Part 1 of your role definition. Do NOT search and do NOT judge your own directions — the panel reviews, the research-lead accepts.
+  prompt="""Directions draft (Part 1 of your role). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. Follow Part 1 of your role definition. Don't search, and don't judge your own directions — the panel reviews, the research-lead accepts.
 
   Run folder: research/<slug>/
   Synthesis: research/<slug>/synthesis.md
@@ -389,16 +388,16 @@ On return, spot-check that every direction's rationale cites a synthesis finding
 
 ## Step 7 — Reviewer panel (PARALLEL — five roles)
 
-In ONE message, launch FIVE `squid:research-reviewer` agents — one per ROLE. They are independent; each stays in its lane and appends its own `## [{ROLE}]` section to `reviews.md`.
+In one message, launch five `squid:research-reviewer` agents — one per ROLE. They are independent; each stays in its lane and appends its own `## [{ROLE}]` section to `reviews.md`.
 
 For any role the plan's **Profiles** field attached a dossier, append `Profile: {absolute path}` to that role's launch (the orchestrator resolved these absolute paths in Step 0), plus the one-line instruction: **"If a Profile: path is given, read it after the canonical doc — it sharpens your lens, never overrides your contract."** Roles with no attachment launch exactly as before (no `Profile:` line).
 
 ```
-Agent(subagent_type="squid:research-reviewer", prompt="ROLE: methodologist. Run folder: research/<slug>/. Review research/<slug>/directions.md (context: research/<slug>/synthesis.md, research/<slug>/plan.md). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. {Profile: {abs path} — read it after the canonical doc; it sharpens your lens, never overrides your contract.} Tag findings Blocker/Nit (prefix M); append your ## [methodologist] section to research/<slug>/reviews.md and a [research-reviewer:methodologist] entry to log.md. Do NOT edit directions.md.")
-Agent(subagent_type="squid:research-reviewer", prompt="ROLE: domain-expert. Run folder: research/<slug>/. Review research/<slug>/directions.md (context: research/<slug>/synthesis.md, research/<slug>/plan.md). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. {Profile: {abs path} — read it after the canonical doc; it sharpens your lens, never overrides your contract.} Check prior art (you may WebSearch). Tag findings Blocker/Nit (prefix DE); append your ## [domain-expert] section to research/<slug>/reviews.md and a [research-reviewer:domain-expert] entry to log.md. Do NOT edit directions.md.")
-Agent(subagent_type="squid:research-reviewer", prompt="ROLE: novelty-impact. Run folder: research/<slug>/. Review research/<slug>/directions.md (context: research/<slug>/synthesis.md, research/<slug>/plan.md). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. {Profile: {abs path} — read it after the canonical doc; it sharpens your lens, never overrides your contract.} Tag findings Blocker/Nit (prefix NI); append your ## [novelty-impact] section to research/<slug>/reviews.md and a [research-reviewer:novelty-impact] entry to log.md. Do NOT edit directions.md.")
-Agent(subagent_type="squid:research-reviewer", prompt="ROLE: feasibility. Run folder: research/<slug>/. Review research/<slug>/directions.md (context: research/<slug>/synthesis.md, research/<slug>/plan.md). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. {Profile: {abs path} — read it after the canonical doc; it sharpens your lens, never overrides your contract.} Judge against plan.md constraints (data/compute/time/expertise). Tag findings Blocker/Nit (prefix F); append your ## [feasibility] section to research/<slug>/reviews.md and a [research-reviewer:feasibility] entry to log.md. Do NOT edit directions.md.")
-Agent(subagent_type="squid:research-reviewer", prompt="ROLE: clarity. Run folder: research/<slug>/. Review research/<slug>/directions.md (context: research/<slug>/synthesis.md, research/<slug>/plan.md). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. {Profile: {abs path} — read it after the canonical doc; it sharpens your lens, never overrides your contract.} Junior-staff lens — block ONLY on incomprehensibility, never on correctness. Also enforce {STYLE_DOC} per its severity note (breaches are Nits; dense breaches are clarity Blockers). Tag findings Blocker/Nit (prefix C); append your ## [clarity] section to research/<slug>/reviews.md and a [research-reviewer:clarity] entry to log.md. Do NOT edit directions.md.")
+Agent(subagent_type="squid:research-reviewer", prompt="ROLE: methodologist. Run folder: research/<slug>/. Review research/<slug>/directions.md (context: research/<slug>/synthesis.md, research/<slug>/plan.md). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. {Profile: {abs path} — read it after the canonical doc; it sharpens your lens, never overrides your contract.} Tag findings Blocker/Nit (prefix M); append your ## [methodologist] section to research/<slug>/reviews.md and a [research-reviewer:methodologist] entry to log.md. Don't edit directions.md.")
+Agent(subagent_type="squid:research-reviewer", prompt="ROLE: domain-expert. Run folder: research/<slug>/. Review research/<slug>/directions.md (context: research/<slug>/synthesis.md, research/<slug>/plan.md). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. {Profile: {abs path} — read it after the canonical doc; it sharpens your lens, never overrides your contract.} Check prior art (you may WebSearch). Tag findings Blocker/Nit (prefix DE); append your ## [domain-expert] section to research/<slug>/reviews.md and a [research-reviewer:domain-expert] entry to log.md. Don't edit directions.md.")
+Agent(subagent_type="squid:research-reviewer", prompt="ROLE: novelty-impact. Run folder: research/<slug>/. Review research/<slug>/directions.md (context: research/<slug>/synthesis.md, research/<slug>/plan.md). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. {Profile: {abs path} — read it after the canonical doc; it sharpens your lens, never overrides your contract.} Tag findings Blocker/Nit (prefix NI); append your ## [novelty-impact] section to research/<slug>/reviews.md and a [research-reviewer:novelty-impact] entry to log.md. Don't edit directions.md.")
+Agent(subagent_type="squid:research-reviewer", prompt="ROLE: feasibility. Run folder: research/<slug>/. Review research/<slug>/directions.md (context: research/<slug>/synthesis.md, research/<slug>/plan.md). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. {Profile: {abs path} — read it after the canonical doc; it sharpens your lens, never overrides your contract.} Judge against plan.md constraints (data/compute/time/expertise). Tag findings Blocker/Nit (prefix F); append your ## [feasibility] section to research/<slug>/reviews.md and a [research-reviewer:feasibility] entry to log.md. Don't edit directions.md.")
+Agent(subagent_type="squid:research-reviewer", prompt="ROLE: clarity. Run folder: research/<slug>/. Review research/<slug>/directions.md (context: research/<slug>/synthesis.md, research/<slug>/plan.md). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. {Profile: {abs path} — read it after the canonical doc; it sharpens your lens, never overrides your contract.} Junior-staff lens — block only on incomprehensibility, never on correctness. Also enforce {STYLE_DOC} per its severity note (breaches are Nits; dense breaches are clarity Blockers). Tag findings Blocker/Nit (prefix C); append your ## [clarity] section to research/<slug>/reviews.md and a [research-reviewer:clarity] entry to log.md. Don't edit directions.md.")
 ```
 
 **Wait for all five to complete.** Verify each appended its `## [{ROLE}]` section and left `directions.md` untouched.
@@ -437,18 +436,18 @@ Agent(
   Synthesis (your evidence base): research/<slug>/synthesis.md
   Style contract: {STYLE_DOC}
 
-  This is revision cycle {n}. Address EVERY Blocker in the ## Blockers to resolve list — re-derive each fix from synthesis.md, never search to patch a gap. Append a ## Revisions made (cycle {n}) changelog and an ## Unresolved blockers section to directions.md. Never silently drop a Blocker — anything unresolvable goes under Unresolved blockers with a reason. Write any revised prose per {STYLE_DOC}; re-run its lint on directions.md before hand-off and record the counts in your log entry. Append a [strategist] entry to log.md.
+  This is revision cycle {n}. Address every Blocker in the ## Blockers to resolve list — re-derive each fix from synthesis.md, never search to patch a gap. Append a ## Revisions made (cycle {n}) changelog and an ## Unresolved blockers section to directions.md. Never silently drop a Blocker — anything unresolvable goes under Unresolved blockers with a reason. Write any revised prose per {STYLE_DOC}; re-run its lint on directions.md before hand-off and record the counts in your log entry. Append a [strategist] entry to log.md.
 
   Hand back: how many Blockers addressed (one line each), any Unresolved blockers with reasons, the cycle number, and the path to the revised directions.md."""
 )
 ```
 
-Then **re-run Step 7 (+ Step 7.5) ONCE** — re-launch the five-role panel against the revised `directions.md`; each role confirms its prior Blockers are resolved before tagging anything new, and you re-collate the `## Blockers to resolve` list. **Cycle-2 re-reviews reuse the SAME profile attachments as cycle 1** — a reviewer must not change lens mid-revision.
+Then **re-run Step 7 (+ Step 7.5) once** — re-launch the five-role panel against the revised `directions.md`; each role confirms its prior Blockers are resolved before tagging anything new, and you re-collate the `## Blockers to resolve` list. **Cycle-2 re-reviews reuse the SAME profile attachments as cycle 1** — a reviewer must not change lens mid-revision.
 
-**Cap: Max 2 cycles per directions draft.** Track the cycle count. The counter RESETS on a Gate-#2 loop-back: a loop-back re-enters at Step 4 with fresh search → fresh synthesis → fresh draft, so it earns a fresh Max-2 counter.
+**Cap: Max 2 cycles per directions draft.** Track the cycle count. The counter resets on a Gate-#2 loop-back: a loop-back re-enters at Step 4 with fresh search → fresh synthesis → fresh draft, so it earns a fresh Max-2 counter.
 
 - If the second panel comes back clean → proceed to Step 9.
-- If Blockers remain after cycle 2, **do NOT loop again.** Carry any `## Unresolved blockers` forward (flagged) into Gate #2 — they ship surfaced to the human, never silently dropped.
+- If Blockers remain after cycle 2, don't loop again. Carry any `## Unresolved blockers` forward (flagged) into Gate #2 — they ship surfaced to the human, never silently dropped.
 
 ---
 
@@ -459,7 +458,7 @@ Launch ONE research-lead agent in **Part 2 (acceptance)** mode:
 ```
 Agent(
   subagent_type="squid:research-lead",
-  prompt="""Acceptance (Part 2 of your role). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. Follow Part 2 of your role definition. You verify the memo is RIGHT (answers the question against plan.md's bar) — not the evidence chain (the scout and panel did that).
+  prompt="""Acceptance (Part 2 of your role). Read {RESEARCH_DOC} (canonical research lifecycle) and the project's AGENTS.md (or CLAUDE.md, if present) first. Follow Part 2 of your role definition. You verify the memo is right (answers the question against plan.md's bar) — not the evidence chain (the scout and panel did that).
 
   Run folder: research/<slug>/
   Revised directions: research/<slug>/directions.md
@@ -467,7 +466,7 @@ Agent(
 
   {If research-profiles/research-lead--memory.md exists, add: Lead memory profile (READ-ONLY — accumulated user preferences + per-run lessons; informs acceptance, never overrides plan.md's success criteria): {absolute path}.}
 
-  Walk directions.md from the user's POV. Check each Success criterion in plan.md off or note the gap; confirm every plan question is addressed or its absence accounted for; confirm any Unresolved blockers are surfaced (not buried). Verdict: ACCEPT or REJECT-with-reasons (name the direction + success criterion). Do NOT rewrite the memo. Append a [research-lead] acceptance entry to log.md.
+  Walk directions.md from the user's POV. Check each Success criterion in plan.md off or note the gap; confirm every plan question is addressed or its absence accounted for; confirm any Unresolved blockers are surfaced (not buried). Verdict: ACCEPT or REJECT-with-reasons (name the direction + success criterion). Don't rewrite the memo. Append a [research-lead] acceptance entry to log.md.
 
   Hand back: the verdict, the success-criteria checklist, and any concerns."""
 )
@@ -519,7 +518,7 @@ Choose: accept (done) / loop-back (re-search with refined queries) / handoff (pr
   **Research backing:** see research/<slug>/ — directions.md (D{n}), synthesis.md, sources.md.
   ```
 
-  Then recommend the next commands — **do NOT auto-invoke either:**
+  Then recommend the next commands; don't auto-invoke either:
 
   ```
   Feature spec written: docs/features/<slug>.md
@@ -540,7 +539,7 @@ Once Gate #2 resolves on a **run-ending** choice (accept / handoff — **not** l
 - On approval, **append-only** to `research-profiles/research-lead--memory.md` (create it with frontmatter `role: research-lead` and `updated:` if absent — sibling of `research/`, not inside it). Show the human exactly what was written.
 - If no `research-profiles/` dir exists and the human declines creating one, **skip silently** — no dir, no capture, no change.
 
-**Writing-quality memory capture (a SECOND, distinct distillation).** When this run's human feedback touched **prose/depth/format** — a checkpoint steer about depth, a clarity Blocker the human echoed, a Gate-#2 prose comment — distill **1–3 writing-quality lesson lines** (concrete and durable, e.g. "show a proposal step with bit-flip / 2-opt / Gaussian-perturbation instantiations, never just by name"), present them, and on approval **append-only** to `research-profiles/writing-quality--memory.md` (create it with the `kind: writing-quality-memory` frontmatter below if absent — sibling of `research/`, not inside it). Keep these **DISTINCT** from the lead/scoping lessons — those still go to `research-lead--memory.md`; the writing-quality lessons are read by the prose writers (the synthesizer, Step 5) and the depth critic (Step 5.4), never override the canonical contract or the Quality rubric, and are append-only. The frontmatter to create it with:
+**Writing-quality memory capture (a SECOND, distinct distillation).** When this run's human feedback touched **prose/depth/format** — a checkpoint steer about depth, a clarity Blocker the human echoed, a Gate-#2 prose comment — distill **1–3 writing-quality lesson lines** (concrete and durable, e.g. "show a proposal step with bit-flip / 2-opt / Gaussian-perturbation instantiations, never just by name"), present them, and on approval **append-only** to `research-profiles/writing-quality--memory.md` (create it with the `kind: writing-quality-memory` frontmatter below if absent — sibling of `research/`, not inside it). Keep these distinct from the lead/scoping lessons — those still go to `research-lead--memory.md`; the writing-quality lessons are read by the prose writers (the synthesizer, Step 5) and the depth critic (Step 5.4), never override the canonical contract or the Quality rubric, and are append-only. The frontmatter to create it with:
 
   ```markdown
   ---
@@ -605,4 +604,4 @@ End every run with a single markdown summary block to the human:
 - **The pipeline moves forward between the gates.** It never silently skips a step and never waits for extra input — except when a cap fires or the scout can't proceed, where it surfaces `USER ACTION REQUIRED` and stops.
 - **One agent per step; the panel is the one parallel fan-out** (five roles in one message). The orchestrator collates their Blockers in Step 7.5 — the reviewers can't author a shared list.
 - **No git worktree.** Research artifacts are documents in a git-ignored `research/<slug>/` — not code on a branch. Never `git add -A`.
-- **The orchestrator never researches.** It launches agents, enforces the gates, and spot-checks that load-bearing claims carry credible citations before forwarding. "The agents agree" is never sufficient if the evidence chain doesn't hold.
+- **The orchestrator verifies; the agents research.** It launches agents, enforces the gates, and spot-checks that load-bearing claims carry credible citations before forwarding. "The agents agree" is never sufficient if the evidence chain doesn't hold.
